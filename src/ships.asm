@@ -12,6 +12,7 @@ SETWRT  equ 0053h
 CHSNS   equ 009Ch
 KILBUF  equ 0156h
 JIFFY   equ 0FC9Eh
+HLPTO   equ 0FFB6h          ; gancho H.LPTO: marca de "ya se salio" en sus bytes 1-3
 
 FB      equ 0C000h          ; framebuffer 1536 bytes, en orden de VRAM (2 px por byte)
 FBH     equ 0C0h
@@ -41,7 +42,26 @@ TRAILC  equ 11              ; estela del disparo
         ds 6
 
 INIT:
-        ld a,3
+        ld hl,HLPTO+1           ; si la ROM aparece en espejo en 8000h, la BIOS la vuelve a
+        ld a,(hl)               ; arrancar justo despues de salir: la marca lo evita
+        cp 'L'
+        jr nz,init1
+        inc hl
+        ld a,(hl)
+        cp 'M'
+        jr nz,init1
+        inc hl
+        ld a,(hl)
+        cp 'N'
+        jr nz,init1
+        ld a,0C9h               ; borrar la marca y seguir con el arranque normal
+        ld (hl),a
+        dec hl
+        ld (hl),a
+        dec hl
+        ld (hl),a
+        ret
+init1:  ld a,3
         call CHGMOD             ; screen 3
         ld b,1
         ld c,7
@@ -139,7 +159,17 @@ EXIT:
         ld a,39
         ld (0F3AEh),a
 exit1:
-        xor a
+        ld hl,HLPTO
+        ld a,(hl)
+        cp 0C9h                 ; solo si el gancho esta libre (RET)
+        jr nz,exit2
+        inc hl
+        ld (hl),'L'
+        inc hl
+        ld (hl),'M'
+        inc hl
+        ld (hl),'N'
+exit2:  xor a
         call CHGMOD
         pop hl                  ; descarta el retorno de RUN
         ret
